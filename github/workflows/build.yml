@@ -1,0 +1,27 @@
+name: Build TM Weather
+on: workflow_dispatch
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - name: Create project and build
+        run: |
+          flutter create --platforms=android tm_weather
+          cp main.dart tm_weather/lib/main.dart
+          mkdir tm_weather/assets
+          cp logo.svg tm_weather/assets/
+          cd tm_weather
+          flutter pub add http flutter_svg
+          sed -i 's|^  uses-material-design: true|&\n  assets:\n    - assets/logo.svg|' pubspec.yaml
+          M=android/app/src/main/AndroidManifest.xml
+          sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET"/>\n    <application|' $M
+          sed -i 's|android:label="tm_weather"|android:label="TM Weather"|' $M
+          flutter build apk --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TM-Weather-apk
+          path: tm_weather/build/app/outputs/flutter-apk/app-release.apk
