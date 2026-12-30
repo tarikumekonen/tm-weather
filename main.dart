@@ -20,6 +20,16 @@ class _HomeState extends State<Home> {
   String _place = '';
   String _error = '';
   bool _busy = false;
+  bool _am = false;
+
+  String t(String en, String am) => _am ? am : en;
+
+  String _advice(num rain, num high, num low) {
+    if (rain >= 50) return t('Rain likely, take an umbrella.', 'ዝናብ ሊኖር ስለሚችል ጃንጥላ ይያዙ።');
+    if (high >= 28) return t('Hot day, drink water.', 'ሙቀት ስለሚኖር ውሃ ይጠጡ።');
+    if (low <= 10) return t('It gets cold, carry warm clothes.', 'ቅዝቃዜ ስለሚኖር ሙቅ ልብስ ይያዙ።');
+    return t('Have a good day.', 'መልካም ቀን ይሁንልዎ።');
+  }
 
   @override
   void initState() {
@@ -46,7 +56,7 @@ class _HomeState extends State<Home> {
           '/v1/search', {'name': name, 'count': '1'}));
       final list = found['results'] as List?;
       if (list == null) {
-        _error = 'City not found';
+        _error = 'city';
       } else {
         final c = list.first;
         _data = await _get(Uri.https('api.open-meteo.com', '/v1/forecast', {
@@ -59,18 +69,18 @@ class _HomeState extends State<Home> {
         _place = '${c['name']}, ${c['country'] ?? ''}';
       }
     } catch (_) {
-      _error = 'Could not load weather. Check your internet.';
+      _error = 'net';
     }
     if (mounted) setState(() => _busy = false);
   }
 
   String _sky(int code) {
-    if (code == 0) return '☀️ Clear';
-    if (code <= 3) return '⛅ Cloudy';
-    if (code <= 48) return '🌫️ Fog';
-    if (code <= 67 || (code >= 80 && code <= 82)) return '🌧️ Rain';
-    if (code <= 86) return '❄️ Snow';
-    return '⛈️ Thunderstorm';
+    if (code == 0) return '☀️ ${t('Clear', 'ጥርት ያለ')}';
+    if (code <= 3) return '⛅ ${t('Cloudy', 'ደመናማ')}';
+    if (code <= 48) return '🌫️ ${t('Fog', 'ጭጋጋማ')}';
+    if (code <= 67 || (code >= 80 && code <= 82)) return '🌧️ ${t('Rain', 'ዝናብ')}';
+    if (code <= 86) return '❄️ ${t('Snow', 'በረዶ')}';
+    return '⛈️ ${t('Thunderstorm', 'ነጎድጓዳማ ዝናብ')}';
   }
 
   @override
@@ -78,32 +88,55 @@ class _HomeState extends State<Home> {
     final now = _data?['current'];
     final day = _data?['daily'];
     return Scaffold(
-      appBar: AppBar(title: const Text('TM Weather')),
+      appBar: AppBar(
+        title: Text(t('TM Weather', 'TM የአየር ሁኔታ')),
+        actions: [
+          TextButton(
+            onPressed: () => setState(() => _am = !_am),
+            child: Text(_am ? 'English' : 'አማርኛ'),
+          ),
+        ],
+      ),
       body: ListView(padding: const EdgeInsets.all(20), children: [
         SvgPicture.asset('assets/logo.svg', height: 100),
         TextField(
           controller: _city,
           onSubmitted: (_) => _load(),
           decoration: InputDecoration(
-              labelText: 'City',
+              labelText: t('City', 'ከተማ'),
               suffixIcon: IconButton(icon: const Icon(Icons.search), onPressed: _load)),
         ),
         const SizedBox(height: 20),
         if (_busy) const Center(child: CircularProgressIndicator()),
-        Text(_error, textAlign: TextAlign.center),
+        if (_error.isNotEmpty)
+          Text(
+              _error == 'city'
+                  ? t('City not found', 'ከተማው አልተገኘም')
+                  : t('Could not load weather. Check your internet.',
+                      'የአየር ሁኔታውን መጫን አልተቻለም። ኢንተርኔትዎን ያረጋግጡ።'),
+              textAlign: TextAlign.center),
         if (now != null) ...[
           Text(_place, textAlign: TextAlign.center, style: const TextStyle(fontSize: 22)),
           Text('${now['temperature_2m']}°C',
               textAlign: TextAlign.center, style: const TextStyle(fontSize: 64)),
           Text(
-              '${_sky(now['weather_code'])}\nHumidity ${now['relative_humidity_2m']}%  •  Wind ${now['wind_speed_10m']} km/h',
+              '${_sky(now['weather_code'])}\n${t('Humidity', 'እርጥበት')} ${now['relative_humidity_2m']}%  •  ${t('Wind', 'ንፋስ')} ${now['wind_speed_10m']} ${t('km/h', 'ኪ.ሜ/ሰዓት')}',
               textAlign: TextAlign.center),
-          const SizedBox(height: 20),
+          const SizedBox(height: 12),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Text(
+                  _advice(day['precipitation_probability_max'][0] ?? 0,
+                      day['temperature_2m_max'][0], day['temperature_2m_min'][0]),
+                  textAlign: TextAlign.center),
+            ),
+          ),
           for (var i = 0; i < (day['time'] as List).length; i++)
             ListTile(
               title: Text('${day['time'][i]}'),
               subtitle: Text(
-                  '${_sky(day['weather_code'][i])}  •  Rain chance ${day['precipitation_probability_max'][i] ?? '-'}%'),
+                  '${_sky(day['weather_code'][i])}  •  ${t('Rain chance', 'የዝናብ ዕድል')} ${day['precipitation_probability_max'][i] ?? '-'}%'),
               trailing: Text(
                   '${day['temperature_2m_max'][i]}° / ${day['temperature_2m_min'][i]}°'),
             ),
