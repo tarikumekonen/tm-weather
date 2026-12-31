@@ -13,13 +13,16 @@ jobs:
           flutter create --platforms=android tm_weather
           cp main.dart tm_weather/lib/main.dart
           mkdir tm_weather/assets
-          cp logo.svg tm_weather/assets/
+          cp logo.svg logo.png tm_weather/assets/
           cd tm_weather
           flutter pub add http flutter_svg
+          flutter pub add dev:flutter_launcher_icons
           sed -i 's|^  uses-material-design: true|&\n  assets:\n    - assets/logo.svg|' pubspec.yaml
           M=android/app/src/main/AndroidManifest.xml
           sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET"/>\n    <application|' $M
-          sed -i 's|android:label="tm_weather"|android:label="TM Weather"|' $M
+          sed -i 's|android:label="tm_weather"|android:label="Tare Weather"|' $M
+          printf '%s\n' 'flutter_launcher_icons:' '  android: true' '  ios: false' '  image_path: "assets/logo.png"' '  adaptive_icon_background: "#1F2531"' '  adaptive_icon_foreground: "assets/logo.png"' > flutter_launcher_icons.yaml
+          dart run flutter_launcher_icons
           flutter build apk --release
       - uses: actions/upload-artifact@v4
         with:
